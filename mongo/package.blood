@@ -8,7 +8,7 @@ Package {
     caps: [.Clock, .Fs, .Net, .Random]
     test_caps: [.Clock, .Env, .Fs, .Net, .Random, .Scheduler]
     deps: [
-        Dep { name: "bson" }
+        Dep { name: "bson", caps: [.Clock, .Random] }
         Dep { name: "pool", source: .Blood }
         Dep { name: "snappy", source: .Blood }
     ]
