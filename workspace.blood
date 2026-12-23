@@ -1,0 +1,4 @@
+/// The `bson` and `mongo` packages. `mongo` depends on `bson`.
+Workspace {
+    members: ["bson", "mongo"]
+}

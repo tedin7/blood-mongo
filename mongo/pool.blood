@@ -1,0 +1,297 @@
+/// A bounded pool of connections that any number of tasks can use at once.
+namespace mongo
+
+/// Pause between two attempts to reach a server that is down.
+priv const REDIAL_PAUSE_MS: i64 = 100
+/// The least an attempt to connect is given, even when the wait for the server is all but over.
+priv const MIN_ATTEMPT_MS: u64 = 1_000
+/// How long one wait for a free connection lasts before looking at cancellation again.
+priv const WAIT_SLICE_NS: u64 = 50_000_000
+
+priv struct PoolState {
+    links: pool.Pool<Link>,
+    /// Derived SCRAM keys, so that only the first login pays for deriving them.
+    keys: Option<ScramKeys>,
+    limits: Limits,
+    ids: bson.ObjectId.Generator,
+}
+
+/// Connections to one server. Borrow it from as many tasks as you like, and end it with
+/// [[Pool.close]]. [[Db.Pooled]] turns it into a [[Db]].
+pub struct Pool {
+    priv config: Config,
+    priv permits: std.sync.Shared<std.sync.Semaphore>,
+    priv state: std.sync.Shared<std.sync.Mutex<PoolState>>,
+}
+
+/// Occupancy of a [[Pool]] and what happened to its connections so far.
+@derive(Copy, Eq, Show)
+pub struct Pool.Stats {
+    pub idle: u64,
+    pub in_use: u64,
+    /// Commands that found an open connection waiting.
+    pub reused: u64,
+    /// Connections opened, or attempted.
+    pub opened: u64,
+    /// Connections thrown away because something went wrong on them.
+    pub discarded: u64,
+}
+
+priv linear struct Lease {
+    link: Link,
+    ticket: pool.LeaseTicket,
+}
+
+/// Checks `config` and prepares the pool. Nothing is dialed until a command needs it, or
+/// [[Pool.warm]] asks for it.
+pub fn Pool.open(config: Config) -> Pool needs { std.sys.Random } fails { Error } {
+    config.validate()?
+    let ids = bson.ObjectId.Generator.new() catch { _ => fail Error.Config("no random bytes for object ids") }
+    let links: pool.Pool<Link> = pool.Pool.new<Link>(pool.Config {
+        max_size: config.max_pool_size,
+        min_idle: config.min_pool_size,
+        idle_ttl_ns: std.u64.saturating_mul(config.max_idle_ms, NS_PER_MS),
+    }) catch { _ => fail Error.Config("invalid pool sizes") }
+    Pool {
+        config: config.clone(),
+        permits: std.sync.Shared.new<std.sync.Semaphore>(std.sync.Semaphore.new(config.max_pool_size)),
+        state: std.sync.Shared.new_mutex<PoolState>(PoolState { links: move links, keys: .None, limits: Limits {}, ids }),
+    }
+}
+
+/// Closes every connection. All commands must have returned.
+pub fn Pool.close(move p: Pool) needs { std.sys.Net, std.sys.Poll } {
+    let Pool { permits, state, .. } = move p
+    std.sync.Shared.release<std.sync.Semaphore>(move permits)
+    let PoolState { links, .. } = sole_state(move state)
+    close_links(links.close())
+    close_links(links.into_idle())
+}
+
+priv fn sole_state(move shared: std.sync.Shared<std.sync.Mutex<PoolState>>) -> PoolState {
+    loop (current: std.sync.Shared<std.sync.Mutex<PoolState>> = move shared) {
+        match move std.sync.Shared.try_unwrap_mutex<PoolState>(move current) {
+            .Ok(state) => break move state,
+            // Unreachable: the handle is private and never cloned.
+            .Err(still) => continue(move still),
+        }
+    }
+}
+
+priv fn close_links(move links: Vec<Link>) needs { std.sys.Net, std.sys.Poll } {
+    for link in move links { link_close(move link) }
+}
+
+pub fn Pool.stats(p: Pool) -> Pool.Stats {
+    let s = std.sync.Shared.with_mutex<PoolState, pool.Stats>(p.state, |mut st: PoolState| -> pool.Stats { st.links.stats() })
+    Pool.Stats { idle: s.idle, in_use: s.in_use, reused: s.hits, opened: s.misses, discarded: s.invalidated }
+}
+
+priv fn pool_limits(p: Pool) -> Limits {
+    std.sync.Shared.with_mutex<PoolState, Limits>(p.state, |mut st: PoolState| -> Limits { st.limits })
+}
+
+priv fn pool_object_ids(p: Pool, count: u64) -> Vec<bson.ObjectId> needs { std.sys.Clock } {
+    std.sync.Shared.with_mutex<PoolState, Vec<bson.ObjectId>>(p.state, |mut st: PoolState| -> Vec<bson.ObjectId> {
+        [st.ids.next() for _ in 0..count]
+    })
+}
+
+priv fn give_permit(p: Pool) {
+    std.sync.Shared.with<std.sync.Semaphore, ()>(p.permits, |s: std.sync.Semaphore| { s.release(1) })
+}
+
+/// Waits for one of the pool's slots, noticing cancellation while it does.
+priv fn take_permit(p: Pool) needs { std.sys.Clock } fails { Error } {
+    let deadline = deadline_after(p.config.wait_queue_timeout_ms)
+    while true {
+        check_cancelled(.Connect)?
+        let left = (time_left(deadline, .Connect) catch { _ => fail Error.PoolTimeout }) ?? WAIT_SLICE_NS
+        let slice = std.time.nanos(std.num.min<u64>(left, WAIT_SLICE_NS))
+        let got = std.sync.Shared.with<std.sync.Semaphore, bool>(p.permits, |s: std.sync.Semaphore| -> bool {
+            s.acquire_timeout(1, slice)
+        })
+        if got { return }
+    }
+}
+
+priv fn drop_ticket(p: Pool, move ticket: pool.LeaseTicket) {
+    std.sync.Shared.with_mutex<PoolState, ()>(p.state, |mut st: PoolState| { st.links.discard(move ticket) })
+}
+
+priv fn pop_link(mut st: PoolState, now: u64) -> (Result<pool.AcquireOutcome<Link>, pool.Error>, Vec<Link>) {
+    let outcome = try st.links.acquire(now)
+    (move outcome, st.links.drain_retired())
+}
+
+/// Checks out a connection: an idle one that is still quiet, or a new one.
+priv fn checkout(p: Pool, mut patience: Patience) -> Lease needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Error } {
+    take_permit(p)?
+    while true {
+        let now = std.sys.Clock.now()
+        let (outcome, retired) = std.sync.Shared.with_mutex<PoolState, (Result<pool.AcquireOutcome<Link>, pool.Error>, Vec<Link>)>(
+            p.state,
+            |mut st: PoolState| -> (Result<pool.AcquireOutcome<Link>, pool.Error>, Vec<Link>) { pop_link(mut st, now) },
+        )
+        close_links(move retired)
+        match move outcome {
+            .Ok(.Reused { value: link, ticket }) => {
+                if link_is_quiet(mut link) { return Lease { link: move link, ticket: move ticket } }
+                link_close(move link)
+                drop_ticket(p, move ticket)
+            }
+            .Ok(.Create { ticket }) => return dial_lease(p, move ticket, mut patience)?,
+            .Err(_) => {
+                give_permit(p)
+                fail Error.Closed
+            }
+        }
+    }
+    fail Error.Closed
+}
+
+/// How long one call may wait for a server that is away, over all its attempts. The time runs from
+/// the first failure.
+@derive(Copy)
+priv struct Patience {
+    wait_ms: u64,
+    until: u64 = 0,
+}
+
+/// True when there is time for a pause and another attempt.
+priv fn may_wait(mut p: Patience) -> bool needs { std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    if p.until == 0 { p.until = std.u64.saturating_add(now, std.u64.saturating_mul(p.wait_ms, NS_PER_MS)) }
+    std.u64.saturating_add(now, REDIAL_PAUSE_MS.to_u64() * NS_PER_MS) < p.until
+}
+
+/// How long the next attempt to connect may take. Once the server has failed, the attempts that
+/// follow share the wait that is left, and each gets a second at least.
+priv fn attempt_deadline(connect_timeout_ms: u64, p: Patience) -> u64 needs { std.sys.Clock } {
+    let own = deadline_after(connect_timeout_ms)
+    if p.wait_ms == 0 || p.until == 0 { return own }
+    std.num.min<u64>(own, std.num.max<u64>(p.until, deadline_after(MIN_ATTEMPT_MS)))
+}
+
+/// Dials, and while `patience` lasts dials again when the network failed or the server is stopping.
+priv fn dial_patiently(config: Config, mut keys: Option<ScramKeys>, mut patience: Patience) -> (Link, Limits) needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Error } {
+    let deadline = attempt_deadline(config.connect_timeout_ms, patience)
+    loop {
+        match move (try dial(config, mut keys, deadline)) {
+            .Ok(ready) => return move ready,
+            .Err(e) => {
+                let can_pass = e is .Network { .. } || is_server_stopping(e)
+                if !may_wait(mut patience) || !can_pass { fail e }
+                std.time.sleep(std.time.millis(REDIAL_PAUSE_MS))
+                deadline = attempt_deadline(config.connect_timeout_ms, patience)
+            }
+        }
+    }
+}
+
+priv fn dial_lease(p: Pool, move ticket: pool.LeaseTicket, mut patience: Patience) -> Lease needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Error } {
+    let keys = std.sync.Shared.with_mutex<PoolState, Option<ScramKeys>>(p.state, |mut st: PoolState| -> Option<ScramKeys> { st.keys.clone() })
+    match move (try dial_patiently(p.config, mut keys, mut patience)) {
+        .Ok((link, limits)) => {
+            std.sync.Shared.with_mutex<PoolState, ()>(p.state, |mut st: PoolState| {
+                st.keys = keys.clone()
+                st.limits = limits
+            })
+            Lease { link: move link, ticket: move ticket }
+        }
+        .Err(e) => {
+            drop_ticket(p, move ticket)
+            give_permit(p)
+            fail e
+        }
+    }
+}
+
+/// Takes the connection back when it is healthy and closes it when it is not.
+priv fn checkin(p: Pool, move lease: Lease) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    let Lease { link, ticket } = move lease
+    let healthy = link.healthy
+    let now = std.sys.Clock.now()
+    let (leftover, retired) = std.sync.Shared.with_mutex<PoolState, (Option<Link>, Vec<Link>)>(p.state, |mut st: PoolState| -> (Option<Link>, Vec<Link>) {
+        let rest = st.links.release_if_healthy(move ticket, move link, healthy, now)
+        (move rest, st.links.drain_retired())
+    })
+    match move leftover {
+        .Some(dropped) => link_close(move dropped),
+        .None => {}
+    }
+    close_links(move retired)
+    give_permit(p)
+}
+
+/// Opens connections until `min_pool_size` are ready, so that a service finds out at startup
+/// whether the server and the credentials work. Returns how many it opened.
+pub fn Pool.warm(p: Pool) -> u64 needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Error } {
+    let before = p.stats().opened
+    let held: Vec<Lease> = []
+    let failure: Option<Error> = .None
+    let patience = Patience { wait_ms: p.config.server_wait_ms }
+    for _ in 0..p.config.min_pool_size {
+        match move (try checkout(p, mut patience)) {
+            .Ok(lease) => held.push(move lease),
+            .Err(e) => {
+                failure = .Some(e)
+                break
+            }
+        }
+    }
+    for lease in move held { checkin(p, move lease) }
+    if failure is .Some(e) { fail e.clone() }
+    p.stats().opened - before
+}
+
+/// The write concern `command` goes out with.
+priv fn concern_of(command: Command, configured: WriteConcern) -> Option<WriteConcern> {
+    let .Some(own) = command.write_concern else { return .None }
+    let asked = if own is .ServerDefault { configured } else { own }
+    if !command.wants_reply || !(asked is .Unacknowledged) { return .Some(asked) }
+    // Without an answer the command would be useless, so it falls back to the client's own terms.
+    .Some(if configured is .Unacknowledged { .Acknowledged { journal: false } } else { configured })
+}
+
+priv fn run_once(p: Pool, command: Command, mut patience: Patience) -> Reply needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Error } {
+    let lease = checkout(p, mut patience)?
+    let limit = if command.max_time_ms > 0 { command.max_time_ms } else { p.config.timeout_ms }
+    let reply_wait = if limit > 0 { std.u64.saturating_add(limit, REPLY_GRACE_MS) } else { p.config.socket_timeout_ms }
+    let terms = Terms { max_time_ms: limit, concern: concern_of(command, p.config.write_concern), deadline: deadline_after(reply_wait), max_reply_bytes: p.config.max_reply_bytes }
+    let database = if command.database.is_empty() { p.config.database.clone() } else { command.database.clone() }
+    let outcome = try link_run(mut lease.link, command, database, terms)
+    if outcome is .Err(e) && is_server_stopping(e) { lease.link.healthy = false }
+    checkin(p, move lease)
+    outcome?
+}
+
+/// Whether a second try can help and cannot do anything twice.
+priv fn may_run_again(e: Error, kind: Command.Kind, retry_reads: bool) -> bool {
+    match e {
+        // Dialing was already repeated for as long as it may be.
+        .Network { stage: .Connect, .. } => false,
+        .Network { .. } => !e.is_outcome_unknown() || (kind is .Read && retry_reads),
+        .Server(_) => kind is .Read && retry_reads && e.is_retryable(),
+        _ => false,
+    }
+}
+
+/// Runs `command`, a second time when that is safe, and more often while `server_wait_ms` lasts.
+priv fn pool_run(p: Pool, command: Command) -> Reply needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Error } {
+    let patience = Patience { wait_ms: p.config.server_wait_ms }
+    let tries: u64 = 0
+    loop {
+        match move (try run_once(p, command, mut patience)) {
+            .Ok(reply) => return move reply,
+            .Err(e) => {
+                tries += 1
+                let has_time = may_wait(mut patience)
+                // With no time left a lost connection still gets its one other try, a refusal does not.
+                let needs_time = tries > 1 || e is .Server(_)
+                if !may_run_again(e, command.kind, p.config.retry_reads) || (needs_time && !has_time) { fail e }
+                if tries > 1 { std.time.sleep(std.time.millis(REDIAL_PAUSE_MS)) }
+            }
+        }
+    }
+}
