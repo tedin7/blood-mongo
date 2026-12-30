@@ -1,5 +1,7 @@
 # blood-mongo
 
+[![BloodPkg](https://bloodpkg.org/badge/tedin7/blood-mongo.svg)](https://bloodpkg.org/pkg/tedin7/blood-mongo/)
+
 A MongoDB client for [Blood](https://github.com/anomalyco/blood), written in Blood. No C, no FFI.
 
 > [!WARNING]
