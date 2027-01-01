@@ -18,6 +18,15 @@
   <a href="https://github.com/tedin7/monolito/actions/workflows/ci.yml"><img src="https://github.com/tedin7/monolito/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
+<p align="center">
+  <a href="https://tedin7.github.io/monolito/">
+    <picture>
+      <source srcset="site/demo.webp" type="image/webp">
+      <img src="site/headline.png" width="800" alt="monolito live demo preview">
+    </picture>
+  </a>
+</p>
+
 A MongoDB client and BSON 1.1 library for [Blood](https://github.com/anomalyco/blood), written in pure Blood. No C, no FFI.
 
 > [!WARNING]
