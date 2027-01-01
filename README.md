@@ -1,5 +1,9 @@
 # blood-mongo
 
+[![CI](https://github.com/tedin7/blood-mongo/actions/workflows/ci.yml/badge.svg)](https://github.com/tedin7/blood-mongo/actions/workflows/ci.yml)
+
+[Roadmap](docs/ROADMAP.md) · [Join with an agent](JOIN.md) · [Contributing](CONTRIBUTING.md) · [llms.txt](llms.txt)
+
 A MongoDB client for [Blood](https://github.com/anomalyco/blood), written in Blood. No C, no FFI.
 
 > [!WARNING]

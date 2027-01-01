@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  blood:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blood 0.0.28
+        run: |
+          curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz -o /tmp/blood.tar.gz
+          echo "6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  /tmp/blood.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/blood-dist
+          tar -xzf /tmp/blood.tar.gz -C /tmp/blood-dist
+          BLOOD_BIN="$(find /tmp/blood-dist -maxdepth 4 -type f -name blood | head -n 1)"
+          test -n "$BLOOD_BIN"
+          chmod +x "$BLOOD_BIN"
+          echo "$(dirname "$BLOOD_BIN")" >> "$GITHUB_PATH"
+          "$BLOOD_BIN" --version
+
+      - name: Check
+        run: blood check --all-errors
+
+      - name: Lint
+        run: blood lint
+
+      - name: Test
+        env:
+          BLOOD_NO_VERDICT_CACHE: "1"
+        run: blood test

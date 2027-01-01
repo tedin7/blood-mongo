@@ -1,0 +1,45 @@
+# blood-mongo
+
+> Pure-Blood MongoDB `OP_MSG` client (`mongo`) and BSON 1.1 library (`bson`) with zero C and zero FFI.
+
+## Packages
+
+- Repo: https://github.com/tedin7/blood-mongo
+- Workspace members: `bson` (`v0.1.0`), `mongo` (`v0.1.0`)
+- `mongo` capabilities: `caps: [.Clock, .Fs, .Net, .Random]`, `test_caps: [.Clock, .Env, .Fs, .Net, .Random, .Scheduler]`
+- `mongo` deps: `bson`, `pool`, `snappy` (official Blood packages)
+- License: MIT
+- Toolchain: Blood `0.0.28`
+
+## Install
+
+```sh
+blood pkg add github:tedin7/blood-mongo@v0.1.0 --path bson --caps Clock,Random
+blood pkg add github:tedin7/blood-mongo@v0.1.0 --path mongo --caps Clock,Fs,Net,Random
+```
+
+## Key API
+
+- `bson`: `Doc`, `Value`, `RawDoc`, `RawIter`, `ObjectId`, `Decimal128`, `encode`, `decode`, `to_json` / `write_json` (`.Simple`, `.Relaxed`, `.Canonical`), `parse_json`, `Error` (`MAX_BYTES = 16 MiB`, `MAX_DEPTH = 100`)
+- `mongo`: `Config.from_uri`, `Pool` (`open`, `warm`, `stats`, `close`), `Db` (`Live`, `Pooled`, `Scripted`), `collection`, `find`/`find_one`/`find_cursor`, `aggregate`/`aggregate_cursor`, `count_documents`, `distinct`, `Cursor` (`advance`, `current`, `next`, `collect`, `close`), `insert_one`/`insert_many`, `update_one`/`update_many`, `replace_one`, `delete_one`/`delete_many`, `find_one_and_update`, `bulk_write`, `ping`, `run_command`, `create_indexes`, `list_indexes`, `drop`, `Error` (`is_retryable`, `is_outcome_unknown`, `is_duplicate_key`, `is_timeout`)
+
+## Scope & Warning
+
+Standalone `mongod` only (no TLS, replica sets, sharding, transactions, change streams, or GridFS). Unknown URI options are refused. Blood's cryptography is pre-alpha and unaudited; use on private networks.
+
+## Development
+
+```sh
+blood check --all-errors
+blood lint
+BLOOD_NO_VERDICT_CACHE=1 blood test
+# Optional live server tests:
+MONGO_TEST_URI=mongodb://... blood test mongo
+```
+
+## Docs
+
+- [JOIN.md](JOIN.md): coding-agent onboarding and contributor workflow
+- [docs/ROADMAP.md](docs/ROADMAP.md): current features and roadmap
+- [CONTRIBUTING.md](CONTRIBUTING.md): contribution guidelines and PR checklist
+- [bson/README.md](bson/README.md) · [mongo/README.md](mongo/README.md)
