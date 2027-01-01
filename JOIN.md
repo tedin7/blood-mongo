@@ -1,13 +1,13 @@
-# Join `tedin7/blood-mongo`
+# Join `tedin7/monolito`
 
-Welcome — `blood-mongo` is a pure-Blood workspace containing two packages: `bson` (BSON 1.1 + zero-copy `RawDoc` + Extended JSON v2) and `mongo` (`OP_MSG` MongoDB client with SCRAM-SHA-256/1, pooling, cursors, bulk writes, snappy/zstd compression, and `Db.Scripted` testing layer). No C, no FFI.
+Welcome — `monolito` is a pure-Blood workspace containing two packages: `bson` (BSON 1.1 + zero-copy `RawDoc` + Extended JSON v2) and `mongo` (`OP_MSG` MongoDB client with SCRAM-SHA-256/1, pooling, cursors, bulk writes, snappy/zstd compression, and `Db.Scripted` testing layer). No C, no FFI.
 
 ## 1-Line Coding-Agent Prompt
 
 Copy and paste this into Claude Code, Codex, Antigravity, OpenCode, or another coding agent:
 
 ```text
-Clone https://github.com/tedin7/blood-mongo, read JOIN.md, docs/ROADMAP.md, and llms.txt, pick an open `good first issue` or `help wanted` issue (or ask me which one), preserve pure-Blood zero-FFI design and explicit error handling, verify with `blood check --all-errors && blood lint && BLOOD_NO_VERDICT_CACHE=1 blood test`, and prepare a PR.
+Clone https://github.com/tedin7/monolito, read JOIN.md, docs/ROADMAP.md, and llms.txt, pick an open `good first issue` or `help wanted` issue (or ask me which one), preserve pure-Blood zero-FFI design and explicit error handling, verify with `blood check --all-errors && blood lint && BLOOD_NO_VERDICT_CACHE=1 blood test`, and prepare a PR.
 ```
 
 ## Local Setup (Blood 0.0.28)
@@ -25,8 +25,8 @@ Use `blood guide` for syntax/ownership rules and `blood guide std` for standard 
 ## Verify Before Opening a PR
 
 ```sh
-git clone https://github.com/tedin7/blood-mongo
-cd blood-mongo
+git clone https://github.com/tedin7/monolito
+cd monolito
 blood check --all-errors
 blood lint
 BLOOD_NO_VERDICT_CACHE=1 blood test

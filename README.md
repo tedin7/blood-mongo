@@ -1,6 +1,6 @@
-# blood-mongo
+# monolito
 
-[![CI](https://github.com/tedin7/blood-mongo/actions/workflows/ci.yml/badge.svg)](https://github.com/tedin7/blood-mongo/actions/workflows/ci.yml)
+[![CI](https://github.com/tedin7/monolito/actions/workflows/ci.yml/badge.svg)](https://github.com/tedin7/monolito/actions/workflows/ci.yml)
 
 [Roadmap](docs/ROADMAP.md) · [Join with an agent](JOIN.md) · [Contributing](CONTRIBUTING.md) · [llms.txt](llms.txt)
 
@@ -21,8 +21,8 @@ This is an independent project. It is not part of Blood and is not made by the B
 Add `bson` first: `mongo` uses it, and Blood asks for each package's capabilities.
 
 ```sh
-blood pkg add github:tedin7/blood-mongo@v0.1.0 --path bson --caps Clock,Random
-blood pkg add github:tedin7/blood-mongo@v0.1.0 --path mongo --caps Clock,Fs,Net,Random
+blood pkg add github:tedin7/monolito@v0.1.0 --path bson --caps Clock,Random
+blood pkg add github:tedin7/monolito@v0.1.0 --path mongo --caps Clock,Fs,Net,Random
 ```
 
 A whole program. Run it with `MONGO_URI` set and `blood run`:

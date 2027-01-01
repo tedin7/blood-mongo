@@ -1,10 +1,10 @@
-# blood-mongo
+# monolito
 
 > Pure-Blood MongoDB `OP_MSG` client (`mongo`) and BSON 1.1 library (`bson`) with zero C and zero FFI.
 
 ## Packages
 
-- Repo: https://github.com/tedin7/blood-mongo
+- Repo: https://github.com/tedin7/monolito
 - Workspace members: `bson` (`v0.1.0`), `mongo` (`v0.1.0`)
 - `mongo` capabilities: `caps: [.Clock, .Fs, .Net, .Random]`, `test_caps: [.Clock, .Env, .Fs, .Net, .Random, .Scheduler]`
 - `mongo` deps: `bson`, `pool`, `snappy` (official Blood packages)
@@ -14,8 +14,8 @@
 ## Install
 
 ```sh
-blood pkg add github:tedin7/blood-mongo@v0.1.0 --path bson --caps Clock,Random
-blood pkg add github:tedin7/blood-mongo@v0.1.0 --path mongo --caps Clock,Fs,Net,Random
+blood pkg add github:tedin7/monolito@v0.1.0 --path bson --caps Clock,Random
+blood pkg add github:tedin7/monolito@v0.1.0 --path mongo --caps Clock,Fs,Net,Random
 ```
 
 ## Key API

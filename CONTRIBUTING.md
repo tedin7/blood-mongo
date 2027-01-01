@@ -1,6 +1,6 @@
-# Contributing to `blood-mongo`
+# Contributing to `monolito`
 
-Thank you for contributing! `blood-mongo` (`bson` + `mongo`) is an independent MIT-licensed pure-Blood workspace.
+Thank you for contributing! `monolito` (`bson` + `mongo`) is an independent MIT-licensed pure-Blood workspace.
 
 ## Prerequisites
 
