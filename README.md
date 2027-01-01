@@ -1,10 +1,24 @@
-# monolito
+<p align="center">
+  <a href="https://tedin7.github.io/monolito/">
+    <img src="site/headline.png" alt="monolito — Zero-C MongoDB client & BSON 1.1 library for Blood" width="838">
+  </a>
+</p>
 
-[![CI](https://github.com/tedin7/monolito/actions/workflows/ci.yml/badge.svg)](https://github.com/tedin7/monolito/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://tedin7.github.io/monolito/">Live Demo</a> ·
+  <a href="bson/README.md">bson docs</a> ·
+  <a href="mongo/README.md">mongo docs</a> ·
+  <a href="docs/ROADMAP.md">Roadmap</a> ·
+  <a href="JOIN.md">Join with an agent</a> ·
+  <a href="skills/monolito/SKILL.md">Agent Skill</a> ·
+  <a href="llms.txt">llms.txt</a>
+</p>
 
-[Roadmap](docs/ROADMAP.md) · [Join with an agent](JOIN.md) · [Contributing](CONTRIBUTING.md) · [llms.txt](llms.txt)
+<p align="center">
+  <a href="https://github.com/tedin7/monolito/actions/workflows/ci.yml"><img src="https://github.com/tedin7/monolito/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
 
-A MongoDB client for [Blood](https://github.com/anomalyco/blood), written in Blood. No C, no FFI.
+A MongoDB client and BSON 1.1 library for [Blood](https://github.com/anomalyco/blood), written in pure Blood. No C, no FFI.
 
 > [!WARNING]
 > Blood is pre-alpha, and its cryptography is unaudited. SCRAM authentication uses it, and there is no TLS here. Use it on a private network.
@@ -12,9 +26,9 @@ A MongoDB client for [Blood](https://github.com/anomalyco/blood), written in Blo
 This is an independent project. It is not part of Blood and is not made by the Blood team. It was written with AI assistance.
 
 | Package | What it does |
-|---|---|
-| [`bson`](bson/README.md) | BSON types, bounded decoding of untrusted bytes, zero-copy reads of raw documents, Extended JSON |
-| [`mongo`](mongo/README.md) | `OP_MSG` client: SCRAM-SHA-256 and SCRAM-SHA-1, connection pool, cursors, aggregation, bulk writes, snappy and zstd |
+| --- | --- |
+| [`bson`](bson/README.md) | BSON 1.1 types, bounded decoding (`MAX_BYTES = 16 MiB`, `MAX_DEPTH = 100`), zero-copy `RawDoc`, Extended JSON v2 |
+| [`mongo`](mongo/README.md) | `OP_MSG` client: SCRAM-SHA-256 and SCRAM-SHA-1, connection pool, linear cursors, aggregation, bulk writes, snappy and zstd |
 
 ## Install
 
@@ -25,7 +39,13 @@ blood pkg add github:tedin7/monolito@v0.1.0 --path bson --caps Clock,Random
 blood pkg add github:tedin7/monolito@v0.1.0 --path mongo --caps Clock,Fs,Net,Random
 ```
 
-A whole program. Run it with `MONGO_URI` set and `blood run`:
+Use with a coding agent:
+
+```sh
+npx skills add tedin7/monolito
+```
+
+## Quickstart
 
 ```blood
 namespace app
@@ -43,36 +63,43 @@ priv fn run() needs { System, std.tasks.Tasks } fails { mongo.Error } {
         for book in books.find(bson.Doc.new())? { std.sys.Stdio.eprintln(book.to_json(.Simple)) }
     }
 }
-
-pub fn main() -> u8 needs { System } {
-    provide { std.tasks.PoolTasks } {
-        try {
-            run()?
-            0
-        } catch {
-            e => {
-                std.sys.Stdio.eprintln("failed: $e")
-                1
-            }
-        }
-    }
-}
 ```
+
+## You need | You write
+
+| You need | You write |
+| --- | --- |
+| Encode a BSON 1.1 document | `let bytes = bson.encode(bson.Doc.new().with_field("title", .String("Dune")))?` |
+| Zero-copy field lookup | `let raw = bson.RawDoc.new(bytes)?; let v = raw.find("title")?` |
+| Extended JSON v2 output | `let json = raw.to_json(.Canonical)?` *(or `.Relaxed` / `.Simple`)* |
+| Connect via `OP_MSG` | `let cfg = mongo.Config.from_uri(uri)?; provide { mongo.Db.Live(cfg) } { ... }` |
+| Query with linear cursor | `let mut c = books.find_cursor(filter)?; let rows = c.collect()?` |
+| Test without a server | `provide { mongo.Db.Scripted } { ... }` |
 
 ## Scope
 
-One standalone `mongod`, tested with MongoDB 7.0 on Linux x86_64 with Blood 0.0.19.
+One standalone `mongod`, tested with MongoDB 7.0 on Linux x86_64 (originally on Blood 0.0.19; server-free tests verified on Blood 0.0.28).
 
 Not here: TLS, replica sets, sharding, transactions, change streams, GridFS. An option in the connection string that is not supported is refused, never ignored.
 
 ## Tests
 
 ```sh
-blood test                                    # no server needed
-MONGO_TEST_URI=mongodb://... blood test mongo  # also runs the live tests
+blood test                                    # 91 server-free tests
+MONGO_TEST_URI=mongodb://... blood test mongo  # also runs live tests
 ```
 
-The live tests use collections of their own in the database `blood_mongo_tests` and delete them afterwards.
+The live tests use collections of their own in `blood_mongo_tests` and delete them afterwards.
+
+## Help build it
+
+Paste this into your coding agent to pick up an [open issue](https://github.com/tedin7/monolito/issues):
+
+```text
+Clone https://github.com/tedin7/monolito, read AGENTS.md, JOIN.md, and docs/ROADMAP.md, pick one open issue, implement it keeping zero C/FFI and strict bounds, verify with `blood check --all-errors`, `blood lint`, and `BLOOD_NO_VERDICT_CACHE=1 blood test`, and open a focused PR.
+```
+
+See [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
