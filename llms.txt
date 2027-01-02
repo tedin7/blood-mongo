@@ -9,7 +9,7 @@
 - `mongo` capabilities: `caps: [.Clock, .Fs, .Net, .Random]`, `test_caps: [.Clock, .Env, .Fs, .Net, .Random, .Scheduler]`
 - `mongo` deps: `bson`, `pool`, `snappy` (official Blood packages)
 - License: MIT
-- Toolchain: Blood `0.0.28`
+- Toolchain: Blood `0.0.30`
 
 ## Install
 

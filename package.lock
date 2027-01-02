@@ -4,18 +4,18 @@ Lock {
       name: "pool"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
-      ref: "refs/tags/v0.0.28"
-      commit: "c3b7430d145ebedb7248e0b92a86780d14c8c211"
-      hash: "blake3:d694ee1bfc73ed784a47242e7c0dddf6955efb87b9cde068dee91b599ee95dfc"
+      ref: "refs/tags/v0.0.30"
+      commit: "c28f09053cb2fdabfd3bd6ee6aa8222ad3614309"
+      hash: "blake3:8c04eb64354f2fe03f2dd55626daf3c5b47b79387dcb5b050960ee4e327e999c"
       path: "pkg/pool"
     }
     LockedDep {
       name: "snappy"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
-      ref: "refs/tags/v0.0.28"
-      commit: "c3b7430d145ebedb7248e0b92a86780d14c8c211"
-      hash: "blake3:3e6f7ed9d6b0bcd0eeff18764bfc64e1ea6d65cbe7a7b1d596b2774da7122275"
+      ref: "refs/tags/v0.0.30"
+      commit: "c28f09053cb2fdabfd3bd6ee6aa8222ad3614309"
+      hash: "blake3:587f59e17484cd748e107c2ad23322edcd2ec1d87938c23134eda91148c05db9"
       path: "pkg/snappy"
     }
   ]

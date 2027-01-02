@@ -4,7 +4,7 @@ Thank you for contributing! `monolito` (`bson` + `mongo`) is an independent MIT-
 
 ## Prerequisites
 
-- Blood `0.0.28` (`blood --version`)
+- Blood `0.0.30` (`blood --version`)
 - Optional: local standalone MongoDB 7.0 if running `mongo/live_tests.blood`
 
 See [JOIN.md](JOIN.md) for install commands and the 1-line coding-agent prompt.

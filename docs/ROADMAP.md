@@ -2,7 +2,7 @@
 
 ## What it does today (`v0.1.0`)
 
-`monolito` is a zero-C, zero-FFI pure-Blood workspace with two packages (`bson` and `mongo`), tested under Blood `0.0.28` (`91` server-free unit/fault tests passing):
+`monolito` is a zero-C, zero-FFI pure-Blood workspace with two packages (`bson` and `mongo`), tested under Blood `0.0.30` (`91` server-free unit/fault tests passing):
 
 - **`bson` (`bson/README.md`):**
   - Full BSON 1.1 owned value tree (`Doc`, `Value`, `ObjectId`, `Decimal128`, `Binary`, `Regex`, `Timestamp`, `DateTime`, `MinKey`/`MaxKey`) with `MAX_BYTES = 16 MiB` and `MAX_DEPTH = 100`.

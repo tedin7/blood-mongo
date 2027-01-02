@@ -134,17 +134,20 @@ priv fn checkout(p: Pool, mut patience: Patience) -> Lease needs { std.sys.Net, 
             |mut st: PoolState| -> (Result<pool.AcquireOutcome<Link>, pool.Error>, Vec<Link>) { pop_link(mut st, now) },
         )
         close_links(move retired)
-        match move outcome {
-            .Ok(.Reused { value: link, ticket }) => {
-                if link_is_quiet(mut link) { return Lease { link: move link, ticket: move ticket } }
-                link_close(move link)
-                drop_ticket(p, move ticket)
-            }
-            .Ok(.Create { ticket }) => return dial_lease(p, move ticket, mut patience)?,
+        let step = match move outcome {
+            .Ok(v) => move v,
             .Err(_) => {
                 give_permit(p)
                 fail Error.Closed
             }
+        }
+        match move step {
+            .Reused { value: link, ticket } => {
+                if link_is_quiet(mut link) { return Lease { link: move link, ticket: move ticket } }
+                link_close(move link)
+                drop_ticket(p, move ticket)
+            }
+            .Create { ticket } => return dial_lease(p, move ticket, mut patience)?,
         }
     }
     fail Error.Closed

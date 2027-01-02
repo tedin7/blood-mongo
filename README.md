@@ -87,7 +87,7 @@ priv fn run() needs { System, std.tasks.Tasks } fails { mongo.Error } {
 
 ## Scope
 
-One standalone `mongod`, tested with MongoDB 7.0 on Linux x86_64 (originally on Blood 0.0.19; server-free tests verified on Blood 0.0.28).
+One standalone `mongod`, tested with MongoDB 7.0 on Linux x86_64 (originally on Blood 0.0.19; server-free tests verified on Blood 0.0.30).
 
 Not here: TLS, replica sets, sharding, transactions, change streams, GridFS. An option in the connection string that is not supported is refused, never ignored.
 
