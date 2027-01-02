@@ -5,6 +5,7 @@
 /// replace. Host I/O flows through `std.sys.{Net, Dns, Poll, Clock, Random}`.
 Package {
     name: "mongo"
+    version: "0.1.0"
     caps: [.Clock, .Fs, .Net, .Random]
     test_caps: [.Clock, .Env, .Fs, .Net, .Random, .Scheduler]
     deps: [

@@ -3,5 +3,6 @@
 /// JavaScript-style form). Pure Blood, no FFI.
 Package {
     name: "bson"
+    version: "0.1.0"
     src: "."
 }
